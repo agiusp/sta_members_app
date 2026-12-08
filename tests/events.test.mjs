@@ -86,10 +86,12 @@ await check('its announcement is on the News page, and editing updates the same 
 });
 
 console.log('Signing up');
-await check('before sign-ups open, members have no Leagues tab and can\'t sign up', async () => {
+await check('before sign-ups open, members have no Leagues tab, only see it as coming up, and can\'t sign up', async () => {
   assert.deepEqual((await rpcOk(alice, 'my_access')).events,
                    { league: { show: false, new: [] }, tournament: { show: false, new: [] } });
-  assert.equal((await rpcOk(alice, 'events_list', { p_kind: 'league' })).events.length, 0);
+  // A link to the Leagues page (e.g. from its News post) shows it as coming up.
+  const early = (await rpcOk(alice, 'events_list', { p_kind: 'league' })).events;
+  assert.deepEqual(early.map(e => [e.name, e.status, e.visible, e.is_new]), [['Winter Doubles League 2027', 'upcoming', false, false]]);
   // Developers see every one, marked as not visible to members.
   const d = (await rpcOk(dev, 'events_list', { p_kind: 'league' })).events;
   assert.deepEqual(d.map(e => [e.status, e.visible]), [['upcoming', false]]);

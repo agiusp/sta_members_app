@@ -297,14 +297,22 @@
     const announce = $('fAnnounce').checked;
     const isNew = editingId === null;
     try {
-      const id = await rpc('dev_save_event', {
-        p_id: editingId, p_kind: $('fKind').value, p_name: $('fName').value,
+      const fields = {
+        p_kind: $('fKind').value, p_name: $('fName').value,
         p_description: $('fDescription').value, p_rules: $('fRules').value,
         p_opens: $('fOpens').value, p_closes: $('fCloses').value,
         p_play_starts: $('fPlayStarts').value, p_play_ends: $('fPlayEnds').value,
         p_play_time: $('fPlayTime').value, p_location: $('fLocation').value,
-        p_news_title: announce ? $('newsTitle').value : null, p_news_body: announce ? $('newsBody').value : null
-      });
+      };
+      const id = await rpc('dev_save_event', { ...fields, p_id: editingId,
+        p_news_title: announce ? $('newsTitle').value : null, p_news_body: announce ? $('newsBody').value : null });
+      // A new one's News text was written before it had a link of its own:
+      // write it again, now pointing straight at it.
+      if (isNew && announce && !newsTouched) {
+        editingId = id;
+        autoNews();
+        await rpc('dev_save_event', { ...fields, p_id: id, p_news_title: $('newsTitle').value, p_news_body: $('newsBody').value });
+      }
       $('editPanel').hidden = true;
       currentId = id;
       await reload();

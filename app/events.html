@@ -85,8 +85,9 @@
     catch (err) { $('events').innerHTML = ''; showMessage($('msg'), err.message); return; }
     // Developers get every one; members only see these. A developer following
     // "See it as members do" also sees the one they asked for.
-    const shown = events.filter(e => e.visible);
-    const extra = events.find(e => !e.visible && e.id === wanted);
+    // Coming up (sign-ups not open yet) shows too, after the rest.
+    const shown = events.filter(e => e.visible || e.status === 'upcoming');
+    const extra = events.find(e => !e.visible && e.status !== 'upcoming' && e.id === wanted);
     $('events').innerHTML = (shown.length ? shown.map(card).join('')
       : `<p class="muted" style="margin:0">${STA.msg('events_none', { kind: plural })}</p>`) +
       (extra ? `<div class="dev-only"><p class="muted">Only developers see this one here right now: members see it while
