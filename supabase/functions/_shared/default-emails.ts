@@ -336,10 +336,10 @@ You're invited to sign up for {{event_name}}, a {{event_type}} at the club.
 When: {{play_dates}}, {{play_time}}
 Where: {{location}}
 
-Sign-ups are open from {{signups_open}} until {{signups_close}} (US Eastern). To sign up, or to read the rules, open:
+Sign-ups are open from {{signups_open}} until {{signups_close}} (US Eastern). To sign up, or to read the rules and details, open:
 {{link}}
 
-Rules:
+Rules and Details:
 {{rules}}
 `,
     placeholders: {
@@ -350,7 +350,7 @@ Rules:
       play_dates: "the days of play, e.g. \"Wednesday, January 7 to Wednesday, March 25, 2027\"",
       play_time: "what time it's played, e.g. \"Wednesdays 7:00-9:00 PM\"",
       location: "where it's played",
-      rules: "its rules",
+      rules: "its rules and details",
       signups_open: "when sign-ups open, e.g. \"Monday, December 1, 9:00 AM\"",
       signups_close: "when sign-ups close",
       link: "the link to sign up on the Leagues and Tournaments page (required)",

@@ -76,7 +76,7 @@
     </div>
     <p class="muted" style="margin:0">Members see it on their Leagues or Tournaments tab while sign-ups are open. Those who sign up
       keep seeing it until its last day of play. Members are told about a new one at the top of every page until they've seen it.</p>
-    <label>Rules (optional)
+    <label>Rules and Details (optional)
       <textarea class="big" id="fRules" maxlength="10000" style="min-height:150px"></textarea></label>
     <div class="announce">
       <label class="check" style="font-size:14px; color:var(--ink)"><input type="checkbox" id="fAnnounce">
@@ -248,7 +248,7 @@
     if (facts.length) parts.push(facts.join('\n'));
     if ($('fOpens').value && $('fCloses').value) {
       parts.push(`Sign-ups for this ${kind} are open from ${localLabel($('fOpens').value)} until ${localLabel($('fCloses').value)}. ` +
-        `Read the rules and sign up in the app, under ${kind === 'tournament' ? 'Tournaments' : 'Leagues'}:\n${eventsUrl(kind, editingId)}`);
+        `Read the rules and details and sign up in the app, under ${kind === 'tournament' ? 'Tournaments' : 'Leagues'}:\n${eventsUrl(kind, editingId)}`);
     }
     $('newsBody').value = parts.join('\n\n');
   }

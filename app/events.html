@@ -139,7 +139,7 @@
       <div class="facts"><strong>When</strong> ${esc(playDates(e))}${e.play_time ? `, ${esc(e.play_time)}` : ''}<br>
         <strong>Where</strong> ${esc(e.location || 'to be announced')}</div>
       ${e.description ? `<div class="text">${linkify(e.description)}</div>` : ''}
-      ${e.rules ? `<details${wanted === e.id ? ' open' : ''}><summary>Rules</summary><div class="text">${linkify(e.rules)}</div></details>` : ''}
+      ${e.rules ? `<details${wanted === e.id ? ' open' : ''}><summary>Rules and Details</summary><div class="text">${linkify(e.rules)}</div></details>` : ''}
       ${box}
       ${standings(e)}
       <div class="who">${e.players.length
