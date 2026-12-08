@@ -23,9 +23,11 @@ for (const email of ['alice.johnson@example.com', 'bob.smith@example.com', 'caro
   assert.equal((await inviteAsDeveloper(dev, email)).status, 200);
   m[email.split('.')[0]] = await acceptInvite(email, PW);
 }
+// League games are for leagues under Leagues and Tournaments.
+await rpcOk(dev, 'dev_save_features', { p_casual: true, p_rating: true, p_events: true });
 const players = await rpcOk(dev, 'rating_players');      // everyone but the developer
 const pid = name => players.find(p => p.name === name).id;
-const league = (await rpcOk(m.alice, 'rating_leagues'))[0];   // from the test data
+const league = (await rpcOk(m.alice, 'rating_leagues'))[0];   // from the test data: Alice signed up
 async function acceptInviteFor(email) {
   assert.equal((await inviteAsDeveloper(dev, email)).status, 200);
   return acceptInvite(email, PW);
@@ -42,7 +44,7 @@ await check('a new player starts at their level in the Members table, with nothi
 });
 
 await check('players never read the results, answers or leagues tables directly', async () => {
-  for (const t of ['rating_results', 'rating_confirmations', 'rating_leagues']) {
+  for (const t of ['rating_results', 'rating_confirmations', 'events', 'event_signups']) {
     const r = await call(`/rest/v1/${t}?select=*`, { token: m.alice, method: 'GET' });
     assert.ok(r.status >= 400 || (Array.isArray(r.data) && r.data.length === 0), `${t}: ${JSON.stringify(r.data)}`);
   }
@@ -233,16 +235,45 @@ await check('developers see every game with each player\'s answer, but no rating
   await rpcFails(m.alice, 'dev_rating_games', {}, /developer/i);
 });
 
-await check('developers add, rename and finish leagues; finished leagues take no new games', async () => {
-  let g = await rpcOk(dev, 'dev_save_league', { p_id: null, p_name: 'Spring Singles', p_active: true });
-  const spring = g.leagues.find(l => l.name === 'Spring Singles');
-  await rpcFails(dev, 'dev_save_league', { p_id: null, p_name: ' spring singles ', p_active: true }, /already a league/);
-  g = await rpcOk(dev, 'dev_save_league', { p_id: spring.id, p_name: 'Spring Singles 2027', p_active: false });
-  assert.equal(g.leagues.find(l => l.id === spring.id).active, false);
-  assert.ok(!(await rpcOk(m.alice, 'rating_leagues')).some(l => l.id === spring.id));
-  await rpcFails(m.alice, 'report_rating_game', { ...report, p_league_id: spring.id, p_partner: null,
+await check('league games: only for leagues everyone signed up for, on its days of play', async () => {
+  // Zack hasn't signed up for the test league.
+  await rpcOk(dev, 'dev_event_signup', { p_event: league.id, p_player: pid('Zack Baker'), p_add: false });
+  assert.ok(!(await rpcOk(m.zack, 'rating_leagues')).length, 'Zack has no league to report for');
+  await rpcFails(m.alice, 'report_rating_game', { ...report, p_played_on: yesterday, p_partner: null,
+    p_opponents: [pid('Zack Baker')] }, /Zack Baker isn't signed up/);
+  // A league that's over: not offered, and its days of play are checked.
+  const ago = n => new Date(Date.now() - n * day).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const old = await rpcOk(dev, 'dev_save_event', { p_id: null, p_kind: 'league', p_name: 'Spring Singles',
+    p_description: 'Singles.', p_rules: '', p_opens: `${ago(90)}T09:00`, p_closes: `${ago(80)}T09:00`,
+    p_play_starts: ago(79), p_play_ends: ago(40), p_play_time: 'Any time', p_location: 'Courts' });
+  assert.ok(!(await rpcOk(m.alice, 'rating_leagues')).some(l => l.id === old));
+  await rpcFails(m.alice, 'report_rating_game', { ...report, p_league_id: old, p_played_on: yesterday, p_partner: null,
+    p_opponents: [pid('Yara Green')] }, /Spring Singles is played from .* choose a day in between/);
+  // While Leagues and Tournaments is off, there are no league games.
+  await rpcOk(dev, 'dev_save_features', { p_casual: true, p_rating: true, p_events: false });
+  assert.deepEqual(await rpcOk(m.alice, 'rating_leagues'), []);
+  await rpcFails(m.alice, 'report_rating_game', { ...report, p_played_on: yesterday, p_partner: null,
     p_opponents: [pid('Yara Green')] }, /Choose the league/);
-  await rpcFails(m.alice, 'dev_save_league', { p_id: null, p_name: 'Mine', p_active: true }, /developer/i);
+  await rpcOk(dev, 'dev_save_features', { p_casual: true, p_rating: true, p_events: true });
+  await rpcFails(m.alice, 'dev_save_event', { p_id: null, p_kind: 'league', p_name: 'Mine', p_description: 'x',
+    p_rules: '', p_opens: `${ago(2)}T09:00`, p_closes: `${ago(1)}T09:00`, p_play_starts: ago(1), p_play_ends: ago(0),
+    p_play_time: 'x', p_location: 'x' }, /developer/i);
+  await rpcOk(dev, 'dev_delete_event', { p_id: old });
+});
+
+await check('a league\'s standings come from its games that count; a league with games stays', async () => {
+  const e = (await rpcOk(dev, 'dev_events')).events.find(x => x.id === league.id);
+  assert.equal(e.games, 1);
+  // Alice and Bob won 6-4 3-6 ... the sets were level, so the side with more games won: 9-10 to Carol and David.
+  assert.deepEqual(e.standings.map(r => [r.name, r.played, r.won, r.lost, r.sets, r.games]), [
+    ['Carol Lee', 1, 1, 0, '1-1', '10-9'], ['David Kim', 1, 1, 0, '1-1', '10-9'],
+    ['Alice Johnson', 1, 0, 1, '1-1', '9-10'], ['Bob Smith', 1, 0, 1, '1-1', '9-10']]);
+  const mine = (await rpcOk(m.alice, 'events_list', { p_kind: 'league' })).events.find(x => x.id === league.id);
+  assert.equal(mine.standings.length, 4, 'players in the league see the standings');
+  await rpcFails(dev, 'dev_delete_event', { p_id: league.id }, /can't be deleted/);
+  await rpcFails(dev, 'dev_save_event', { p_id: league.id, p_kind: 'tournament', p_name: e.name, p_description: e.description,
+    p_rules: '', p_opens: e.opens_local, p_closes: e.closes_local, p_play_starts: e.play_starts_on, p_play_ends: e.play_ends_on,
+    p_play_time: e.play_time, p_location: e.location }, /stay a league/);
 });
 
 console.log('Dynamic Level in the Members table');

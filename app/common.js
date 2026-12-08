@@ -412,6 +412,18 @@ window.STA = (function () {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // A league's standings (from event_standings): a table, or null if no games count yet.
+  function standingsTable(list) {
+    if (!list || !list.length) return null;
+    return `<div class="table-wrap"><table>
+      <tr><th>#</th><th>Player</th><th class="num">Played</th><th class="num">Won</th><th class="num">Lost</th>
+        <th class="num">Sets</th><th class="num">Games</th></tr>
+      ${list.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${r.played}</td>
+        <td class="num">${r.won}</td><td class="num">${r.lost}</td><td class="num">${esc(r.sets)}</td>
+        <td class="num">${esc(r.games)}</td></tr>`).join('')}
+    </table></div>`;
+  }
+
   // WCAG contrast ratio of white text on a background color (#rrggbb).
   function contrastWithWhite(hex) {
     const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -421,5 +433,5 @@ window.STA = (function () {
 
   return { client, authLinkType, authLinkError, TZ, features: () => features, fmtDateTime, fmtPlayDate, esc, rpc, showMessage,
            addPasswordToggles, parseDelimited, downloadCsv, applyBranding, showBranding, branding: () => brand, initPage, signOut, showTestClock, splitName,
-           contrastWithWhite, DEFAULT_LOGO, MESSAGES, msg, msgText, messagesLoaded, messageEdits: () => messageEdits };
+           contrastWithWhite, standingsTable, DEFAULT_LOGO, MESSAGES, msg, msgText, messagesLoaded, messageEdits: () => messageEdits };
 })();

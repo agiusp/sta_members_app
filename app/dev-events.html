@@ -141,6 +141,14 @@
     <div id="inviteMsg"></div>
   </div>
 
+  <div id="standingsBox" hidden>
+    <div class="panel-title" style="margin-top:22px">Standings</div>
+    <p class="muted" style="margin-top:0">From league games players report under My Rating &gt; Report a game: every player
+      in a game must have signed up for the league, and the game must be on one of its days of play. Only games every player
+      confirmed (or a developer counted) are included. Every game, with each player's answer, is under Developers &gt; Ratings.</p>
+    <div id="standings"></div>
+  </div>
+
   <div class="panel-title" style="margin-top:22px">Sign-ups <span id="signupCount"></span></div>
   <div class="row">
     <label>Add a member <select id="addPlayer"></select></label>
@@ -340,6 +348,9 @@
       ? `Emailed so far: ${sent.length} member(s), most recently ${fmtDateTime(sent.map(i => i.sent_at).sort().pop())}.` +
         (failed ? ` ${failed} of the last emails failed; you can send those again.` : '')
       : 'Nobody has been emailed about this one yet.';
+    $('standingsBox').hidden = e.kind !== 'league';
+    $('standings').innerHTML = STA.standingsTable(e.standings) ||
+      `<p class="muted">No games count yet${e.games ? ` (${e.games} reported, waiting for players to confirm)` : ''}.</p>`;
     renderPeople();
     renderSignups();
   }

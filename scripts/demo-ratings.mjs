@@ -84,14 +84,28 @@ export async function seedRatings() {
     return p.id;
   };
 
-  const leagues = await insert('rating_leagues', [{ name: FALL, active: true }, { name: SUMMER, active: false }]);
+  // The leagues (Leagues and Tournaments): Fall is under way, Summer is over.
+  const et = (d, h) => `${d}T${String(h).padStart(2, '0')}:00:00-04:00`;
+  const leagues = await insert('events', [
+    { kind: 'league', name: FALL, created_by: 'dev@example.com',
+      description: 'Doubles, round robin: each pair plays every other pair once. Best of three sets, third set a 10-point tiebreak.',
+      signups_open_at: et(addDays(today, -80), 9), signups_close_at: et(addDays(today, -66), 20),
+      play_starts_on: addDays(today, -65), play_ends_on: addDays(today, 40),
+      play_time: 'Wednesdays 7:00-9:00 PM', location: 'Courts 1-4' },
+    { kind: 'league', name: SUMMER, created_by: 'dev@example.com',
+      description: 'Singles and doubles over the summer, organize your own matches.',
+      signups_open_at: et(addDays(today, -140), 9), signups_close_at: et(addDays(today, -126), 20),
+      play_starts_on: addDays(today, -125), play_ends_on: addDays(today, -95),
+      play_time: 'Any time that suits the players', location: 'Club courts' }]);
   const leagueId = name => leagues.find(l => l.name === name).id;
+  const signedUp = new Map(leagues.map(l => [l.id, new Set()]));
 
   // Adds one game. proposals: [[proposer name, sets from the proposer's side, reason], ...] after the first report;
   // answered: names who confirmed the current score.
   async function game(daysBack, kind, mine, theirs, sets, { status = 'confirmed', proposals = [], answered = null } = {}) {
     const day = addDays(today, -daysBack);
     const a = mine.map(id), b = theirs.map(id);
+    if (kind !== 'casual') [...a, ...b].forEach(x => signedUp.get(leagueId(kind)).add(x));
     const steps = [[mine[0], sets, null], ...proposals];
     const [lastBy, lastSets] = steps[steps.length - 1];
     const lastMine = a.includes(id(lastBy));
@@ -130,6 +144,11 @@ export async function seedRatings() {
                proposals: [['Noah Robinson', [[4, 6], [6, 4]], 'We took the first set.'],
                            ['Grace Wilson', [[6, 4], [6, 4]], 'Checked with Henry: we won both sets.'],
                            ['Noah Robinson', [[4, 6], [6, 3]], 'Mia remembers it the same way I do.']] });
+  // Everyone who played in a league signed up for it.
+  for (const l of leagues) {
+    await insert('event_signups', [...signedUp.get(l.id)].map(player_id => ({
+      event_id: l.id, player_id, signed_up_at: l.signups_open_at, note: '' })), 'return=minimal');
+  }
   console.log(`Added ${GAMES.length + 3} My Rating games and 2 leagues.`);
 }
 

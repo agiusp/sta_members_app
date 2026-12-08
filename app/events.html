@@ -25,6 +25,7 @@
   .who { font-size: 13px; color: var(--muted); margin-top: 10px; }
   .facts { font-size: 14px; margin: 0 0 10px; line-height: 1.6; }
   .facts strong { display: inline-block; min-width: 52px; }
+  .standings table { font-size: 14px; }
   .dev-only { border: 1px dashed #cbd2d9; border-radius: 8px; padding: 0 12px; margin-top: 12px; }
 </style>
 </head>
@@ -140,10 +141,22 @@
       ${e.description ? `<div class="text">${linkify(e.description)}</div>` : ''}
       ${e.rules ? `<details${wanted === e.id ? ' open' : ''}><summary>Rules</summary><div class="text">${linkify(e.rules)}</div></details>` : ''}
       ${box}
+      ${standings(e)}
       <div class="who">${e.players.length
         ? `Signed up (${e.players.length}): ${e.players.map(esc).join(', ')}`
         : e.status === 'upcoming' ? '' : 'Nobody has signed up yet.'}</div>
     </article>`;
+  }
+
+  // Leagues: standings from games reported under My Rating that count.
+  function standings(e) {
+    if (e.kind !== 'league' || e.status === 'open' || e.status === 'upcoming') return '';
+    const report = e.signed_up && STA.features().rating_on
+      ? ' Report your league games under My Rating &gt; <a href="rating-report.html">Report a game</a>.' : '';
+    const table = STA.standingsTable(e.standings);
+    return `<details class="standings"${table ? ' open' : ''}><summary>Standings</summary>
+      <p class="muted" style="margin:8px 0">From league games every player confirmed.${report}</p>
+      ${table || '<p class="muted">No games count yet.</p>'}</details>`;
   }
 
   document.querySelector('main').addEventListener('click', async ev => {

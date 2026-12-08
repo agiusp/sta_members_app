@@ -65,11 +65,11 @@
         <div><div class="field-label">Singles or doubles</div>
           <div class="seg small"><button id="dblBtn" class="${doubles ? 'active' : ''}">Doubles</button><button id="sglBtn" class="${doubles ? '' : 'active'}">Singles</button></div></div>
         <div><div class="field-label">Type of game</div>
-          <div class="seg small"><button id="casualBtn" class="${kind === 'casual' ? 'active' : ''}">Casual play</button><button id="leagueBtn" class="${kind === 'league' ? 'active' : ''}" ${leagues.length ? '' : 'disabled title="No leagues are set up yet"'}>League</button></div></div>
+          <div class="seg small"><button id="casualBtn" class="${kind === 'casual' ? 'active' : ''}">Casual play</button><button id="leagueBtn" class="${kind === 'league' ? 'active' : ''}" ${leagues.length ? '' : 'disabled title="You are not in a league that is under way"'}>League</button></div></div>
         ${kind === 'league' ? `<label>League <select id="league"><option value="">Choose…</option>${leagues.map(l =>
           `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></label>` : ''}
       </div>
-      ${leagues.length ? '' : '<p class="muted">No leagues are set up yet. Developers add them under Developers &gt; Ratings.</p>'}
+      ${leagues.length ? '' : '<p class="muted">League games can be reported for a league you signed up for (Leagues tab), once its play has started. Everyone in the game must have signed up for it.</p>'}
       <div class="row" style="margin-top:12px">
         ${doubles ? pick('partner', 'Your partner') : ''}
         ${pick('opp1', doubles ? 'Opponent 1' : 'Opponent')}

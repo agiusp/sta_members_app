@@ -163,5 +163,14 @@ select s.id, h.court, p.id, h.balls
 -- Everyone above plays Sunday Doubles (tests switch individual players off).
 update public.players set sunday_doubles = true;
 
--- A made-up league, for reporting league games under My Rating.
-insert into public.rating_leagues (name) values ('Fall Doubles League (test)');
+-- A made-up league under way (Leagues and Tournaments), for reporting league
+-- games under My Rating, with a few players signed up.
+insert into public.events (kind, name, description, signups_open_at, signups_close_at,
+                           play_starts_on, play_ends_on, play_time, location, created_by)
+values ('league', 'Fall Doubles League (test)', 'Doubles, round robin.', '2026-01-01 09:00-05', '2026-01-02 09:00-05',
+        '2026-01-02', '2099-12-31', 'Wednesdays 7:00-9:00 PM', 'Courts 1-4', 'dev@example.com');
+insert into public.event_signups (event_id, player_id, signed_up_at, added_by)
+select e.id, p.id, '2026-01-01 10:00-05', 'dev@example.com'
+  from public.events e, public.players p
+ where e.name = 'Fall Doubles League (test)'
+   and p.first_name || ' ' || p.last_name in ('Alice Johnson', 'Bob Smith', 'Carol Lee', 'David Kim', 'Yara Green', 'Zack Baker');

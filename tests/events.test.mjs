@@ -16,6 +16,8 @@ for (const name of ['alice.johnson', 'bob.smith']) {
   tokens[name] = await acceptInvite(`${name}@example.com`, PW);
 }
 const { 'alice.johnson': alice, 'bob.smith': bob } = tokens;
+// Start without the test data's league.
+for (const e of (await rpcOk(dev, 'dev_events')).events) await rpcOk(dev, 'dev_delete_event', { p_id: e.id });
 const members = await rpcOk(dev, 'dev_members');
 const pid = email => members.find(m => m.email === email).player_id;
 const invite = (body, token = dev) => call('/functions/v1/event-invite', { token, body });

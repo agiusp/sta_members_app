@@ -16,8 +16,6 @@
   .answers { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .status { font-weight: 600; }
   .status.counts { color: #1d5e30; } .status.disputed, .status.settle { color: #7a2320; } .status.waiting { color: #6b4511; }
-  .league-row input { width: 260px; }
-  .standings { margin-bottom: 18px; }
   a.player { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
   .hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 28px; margin-top: 16px; }
   .hero-level { font-size: 40px; font-weight: 700; line-height: 1; }
@@ -30,12 +28,13 @@
 
 <main class="page">
 <div class="seg" id="views">
-  <button data-view="games" class="active">Games</button><button data-view="history">Player history</button><button data-view="leagues">Leagues</button><button data-view="disputes" id="disputesBtn">Disputes</button>
+  <button data-view="games" class="active">Games</button><button data-view="history">Player history</button><button data-view="disputes" id="disputesBtn">Disputes</button>
 </div>
 
 <section class="panel" id="gamesPanel">
   <p class="muted" style="margin-top:0">Every result: Sunday Doubles Game Reviews and games players reported, with each player's answer.
-    Click a player's name to see how their rating changed.</p>
+    Click a player's name to see how their rating changed.
+    Leagues, and each league's standings, are under Developers &gt; Leagues and Tournaments.</p>
   <div class="row">
     <label>Type <select id="fType"></select></label>
     <label>Status <select id="fStatus">
@@ -46,7 +45,6 @@
     <label>To <input type="date" id="fTo"></label>
     <button class="secondary" id="csvBtn">Download (CSV)</button>
   </div>
-  <div id="standings" style="margin-top:16px"></div>
   <div id="games" style="margin-top:12px"><p class="muted">Loading…</p></div>
 </section>
 
@@ -55,14 +53,6 @@
     way as on their My Rating page. Players are told on My Rating's "How it works" tab that developers can see this.</p>
   <div class="row"><label>Player <select id="historyPlayer"><option value="">Choose a player…</option></select></label></div>
   <div id="history"></div>
-</section>
-
-<section class="panel" id="leaguesPanel" hidden>
-  <p class="muted" style="margin-top:0">Players can report league games for open leagues. Finish a league when it ends:
-    its games stay, and players can no longer report new ones for it.</p>
-  <div class="row"><label>New league <input id="newLeague" maxlength="80" placeholder="e.g. Fall Doubles League 2026" style="width:280px"></label>
-    <button id="addLeague">Add league</button></div>
-  <div id="leagues" style="margin-top:14px"></div>
 </section>
 
 <section class="panel" id="disputesPanel" hidden>
@@ -97,7 +87,6 @@
     document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
     ['fType', 'fStatus', 'fFrom', 'fTo'].forEach(id => $(id).addEventListener('change', renderGames));
     $('csvBtn').addEventListener('click', downloadCsv);
-    $('addLeague').addEventListener('click', () => saveLeague(null, $('newLeague').value, true));
     $('historyPlayer').addEventListener('change', () => showHistory($('historyPlayer').value));
     $('games').addEventListener('click', ev => {
       const a = ev.target.closest('a[data-player]');
@@ -120,7 +109,6 @@
     document.querySelectorAll('#views button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     $('gamesPanel').hidden = view !== 'games';
     $('historyPanel').hidden = view !== 'history';
-    $('leaguesPanel').hidden = view !== 'leagues';
     $('disputesPanel').hidden = view !== 'disputes';
     showMessage($('msg'), '');
   }
@@ -132,7 +120,6 @@
       data.leagues.map(l => `<option value="league:${l.id}">League: ${esc(l.name)}${l.active ? '' : ' (finished)'}</option>`).join('');
     if ([...$('fType').options].some(o => o.value === keep)) $('fType').value = keep;
     renderGames();
-    renderLeagues();
   }
 
   // ---------- Games ----------
@@ -165,7 +152,6 @@
 
   function renderGames() {
     const games = filtered();
-    renderStandings(games);
     if (!games.length) { $('games').innerHTML = '<p>No games match.</p>'; return; }
     $('games').innerHTML = `<div class="table-wrap"><table>
       <tr><th>Date</th><th>Type</th><th>Format</th><th>Side 1</th><th>Side 2</th><th>Score</th><th>Status</th><th>Reported by</th></tr>
@@ -179,34 +165,6 @@
           <div class="answers">${esc(answersText(g))}</div></td>
         <td>${esc(g.reported_by)}</td></tr>`).join('')}
     </table></div>`;
-  }
-
-  // Standings for one league: counted games only. A game is won by the side
-  // with more sets (then more games).
-  function renderStandings(games) {
-    const t = $('fType').value;
-    if (!t.startsWith('league:')) { $('standings').innerHTML = ''; return; }
-    const rows = {};
-    const row = p => (rows[p.id] ??= { name: p.name, played: 0, won: 0, lost: 0, sw: 0, sl: 0, gw: 0, gl: 0 });
-    games.filter(g => statusKey(g) === 'counts').forEach(g => {
-      const sets1 = g.sets.filter(s => s[0] > s[1]).length, sets2 = g.sets.filter(s => s[1] > s[0]).length;
-      const g1 = g.sets.reduce((a, s) => a + s[0], 0), g2 = g.sets.reduce((a, s) => a + s[1], 0);
-      const win1 = sets1 !== sets2 ? sets1 > sets2 : g1 !== g2 ? g1 > g2 : null;
-      [[g.team1, sets1, sets2, g1, g2, win1], [g.team2, sets2, sets1, g2, g1, win1 === null ? null : !win1]]
-        .forEach(([side, sw, sl, gw, gl, won]) => side.forEach(p => {
-          const r = row(p);
-          r.played++; if (won === true) r.won++; if (won === false) r.lost++;
-          r.sw += sw; r.sl += sl; r.gw += gw; r.gl += gl;
-        }));
-    });
-    const list = Object.values(rows).sort((a, b) => b.won - a.won || a.lost - b.lost || (b.gw - b.gl) - (a.gw - a.gl) || a.name.localeCompare(b.name));
-    $('standings').innerHTML = `<div class="panel-title">Standings</div>
-      <p class="muted" style="margin-top:0">From games every player confirmed (and those developers counted), with the filters above.</p>
-      ${list.length ? `<div class="table-wrap standings"><table>
-        <tr><th>Player</th><th class="num">Played</th><th class="num">Won</th><th class="num">Lost</th><th class="num">Sets</th><th class="num">Games</th></tr>
-        ${list.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${r.played}</td><td class="num">${r.won}</td><td class="num">${r.lost}</td>
-          <td class="num">${r.sw}-${r.sl}</td><td class="num">${r.gw}-${r.gl}</td></tr>`).join('')}
-      </table></div>` : '<p>No counted games yet.</p>'}`;
   }
 
   function downloadCsv() {
@@ -261,32 +219,6 @@
         }).join('')}
       </table></div>` : '<p>No results count for this player yet.</p>'}`;
     if (rated.length) RatingChart.draw($('historyChart'), h, 'Level in the Members table');
-  }
-
-  // ---------- Leagues ----------
-  function renderLeagues() {
-    if (!data.leagues.length) { $('leagues').innerHTML = '<p>No leagues yet.</p>'; return; }
-    $('leagues').innerHTML = data.leagues.map(l => `<div class="row league-row" data-id="${l.id}" style="margin-bottom:10px">
-      <label>${l.active ? 'Open' : 'Finished'} · ${l.games} game${l.games === 1 ? '' : 's'}
-        <input class="name" maxlength="80" value="${esc(l.name)}"></label>
-      <button class="secondary rename">Rename</button>
-      <button class="secondary toggle">${l.active ? 'Finish league' : 'Reopen'}</button>
-    </div>`).join('');
-    document.querySelectorAll('.league-row').forEach(el => {
-      const l = data.leagues.find(x => x.id === Number(el.dataset.id));
-      el.querySelector('.rename').addEventListener('click', () => saveLeague(l.id, el.querySelector('.name').value, l.active));
-      el.querySelector('.toggle').addEventListener('click', () => saveLeague(l.id, l.name, !l.active));
-    });
-  }
-
-  async function saveLeague(id, name, active) {
-    showMessage($('msg'), '');
-    try {
-      data = await rpc('dev_save_league', { p_id: id, p_name: name, p_active: active });
-      if (id === null) $('newLeague').value = '';
-      renderAll();
-      showMessage($('msg'), 'Saved.', 'ok');
-    } catch (err) { showMessage($('msg'), err.message); }
   }
 
   // ---------- Disputes ----------
