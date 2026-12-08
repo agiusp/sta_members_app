@@ -53,10 +53,13 @@ Deno.serve(async (req) => {
     event_type: ev.kind,
     event_name: ev.name,
     description: ev.description,
+    play_dates: E.eventDates(ev.play_starts_on, ev.play_ends_on),
+    play_time: ev.play_time,
+    location: ev.location,
     rules: ev.rules || "See the link below.",
     signups_open: E.eventTime(ev.signups_open_at),
     signups_close: E.eventTime(ev.signups_close_at),
-    link: `${appUrl}events.html?event=${ev.id}`,
+    link: `${appUrl}events.html?kind=${ev.kind}&event=${ev.id}`,
   });
 
   if (preview === true) return reply({ count: invite.count, email: emailFor(invite.first_name ?? "Alex") });

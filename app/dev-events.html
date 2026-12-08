@@ -12,6 +12,7 @@
     border: 1px solid #cbd2d9; border-radius: 6px; color: var(--ink);
   }
   #eventForm input[type="text"], #newsTitle { width: 100%; }
+  .status-finished { color: var(--muted); }
   .announce { border: 1px dashed #cbd2d9; border-radius: 8px; padding: 12px 14px; margin-top: 14px; }
   tr.pick { cursor: pointer; }
   tr.pick:hover td { background: #f7f8fa; }
@@ -40,7 +41,7 @@
 <section class="panel">
   <div class="detail-head">
     <p class="muted" style="margin:0; flex:1; min-width:260px">Create a league or tournament with its sign-up period: members sign up
-      on their Leagues and Tournaments page while sign-ups are open. You can announce it on the News page and email members
+      on their Leagues or Tournaments tab while sign-ups are open. You can announce it on the News page and email members
       an invitation. Times are US Eastern.</p>
     <button id="newBtn">New league or tournament</button>
   </div>
@@ -56,14 +57,27 @@
       <label style="flex:1; min-width:240px">Name <input type="text" id="fName" maxlength="100" required
         placeholder="e.g. Winter Doubles League 2027"></label>
     </div>
-    <label>Description (what, when, where, who can play, cost; links starting with https:// become clickable)
-      <textarea class="big" id="fDescription" maxlength="5000"></textarea></label>
-    <label>Rules
-      <textarea class="big" id="fRules" maxlength="10000" style="min-height:150px"></textarea></label>
+    <label>Description for members: what it is and its format, e.g. doubles or singles, round robin or knockout,
+      how many weeks, who can play, cost (links starting with https:// become clickable)
+      <textarea class="big" id="fDescription" maxlength="5000" required
+        placeholder="e.g. Eight weeks of doubles, round robin: each pair plays every other pair once. Sign up with a partner or on your own."></textarea></label>
+    <div class="panel-title" style="margin:6px 0 0">When and where it's played</div>
     <div class="row">
-      <label>Sign-ups open (US Eastern) <input type="datetime-local" id="fOpens" step="60" required></label>
-      <label>Sign-ups close (US Eastern) <input type="datetime-local" id="fCloses" step="60" required></label>
+      <label>First day of play <input type="date" id="fPlayStarts" required></label>
+      <label>Last day of play <input type="date" id="fPlayEnds" required></label>
+      <label style="flex:1; min-width:220px">Time <input type="text" id="fPlayTime" maxlength="200" required
+        placeholder="e.g. Wednesdays 7:00–9:00 PM"></label>
     </div>
+    <label>Location <input type="text" id="fLocation" maxlength="200" required placeholder="e.g. STA courts 1–4"></label>
+    <div class="panel-title" style="margin:6px 0 0">Sign-ups (US Eastern)</div>
+    <div class="row">
+      <label>Sign-ups open <input type="datetime-local" id="fOpens" step="60" required></label>
+      <label>Final sign-up date <input type="datetime-local" id="fCloses" step="60" required></label>
+    </div>
+    <p class="muted" style="margin:0">Members see it on their Leagues or Tournaments tab while sign-ups are open. Those who sign up
+      keep seeing it until its last day of play. Members are told about a new one at the top of every page until they've seen it.</p>
+    <label>Rules (optional)
+      <textarea class="big" id="fRules" maxlength="10000" style="min-height:150px"></textarea></label>
     <div class="announce">
       <label class="check" style="font-size:14px; color:var(--ink)"><input type="checkbox" id="fAnnounce">
         <span id="announceLabel">Announce it on the News page</span></label>
@@ -155,10 +169,14 @@
   const picked = new Set(); // members ticked under "Choose members"
 
   const current = () => data.events.find(e => e.id === currentId);
-  const STATUS = { open: 'Sign-ups open', upcoming: 'Coming up', closed: 'Closed' };
+  const STATUS = { open: 'Sign-ups open', upcoming: 'Coming up', closed: 'Sign-ups closed', finished: 'Finished' };
   const fullName = p => `${p.first_name} ${p.last_name}`;
   const canEmail = m => m.membership === 'active' && m.app_access === 'yes';
-  const eventsUrl = id => new URL('events.html' + (id ? `?event=${id}` : ''), location.href).href;
+  const eventsUrl = (kind, id) => new URL(`events.html?kind=${kind}` + (id ? `&event=${id}` : ''), location.href).href;
+  // 'YYYY-MM-DD' -> "Wed, Jan 7, 2027"
+  const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', {
+    timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const playDates = (a, b) => a === b ? day(a) : `${day(a)} – ${day(b)}`;
 
   // 'YYYY-MM-DDTHH:MM' (US Eastern wall-clock) -> "Mon, Dec 1, 9:00 AM ET"
   function localLabel(v) {
@@ -192,9 +210,10 @@
   // ---------- The list ----------
   function renderList() {
     $('eventList').innerHTML = data.events.length ? `<table>
-      <tr><th>Type</th><th>Name</th><th>Sign-ups</th><th>Status</th><th>Signed up</th><th>Emailed</th></tr>
+      <tr><th>Type</th><th>Name</th><th>Play</th><th>Sign-ups</th><th>Status</th><th>Signed up</th><th>Emailed</th></tr>
       ${data.events.map(e => `<tr class="pick${e.id === currentId ? ' current' : ''}" data-id="${e.id}">
         <td class="kind">${esc(e.kind)}</td><td><strong>${esc(e.name)}</strong></td>
+        <td class="nowrap">${esc(playDates(e.play_starts_on, e.play_ends_on))}</td>
         <td class="nowrap">${esc(fmtDateTime(e.signups_open_at))} – ${esc(fmtDateTime(e.signups_close_at))}</td>
         <td class="status-${e.status}">${STATUS[e.status]}</td>
         <td>${e.signups.length}</td><td>${Object.keys(e.invites).length}</td></tr>`).join('')}
@@ -212,9 +231,16 @@
     $('newsTitle').value = name ? `Sign up for ${name}` : '';
     const parts = [];
     if ($('fDescription').value.trim()) parts.push($('fDescription').value.trim());
+    const facts = [];
+    if ($('fPlayStarts').value && $('fPlayEnds').value) {
+      facts.push(`When: ${playDates($('fPlayStarts').value, $('fPlayEnds').value)}` +
+        ($('fPlayTime').value.trim() ? `, ${$('fPlayTime').value.trim()}` : ''));
+    }
+    if ($('fLocation').value.trim()) facts.push(`Where: ${$('fLocation').value.trim()}`);
+    if (facts.length) parts.push(facts.join('\n'));
     if ($('fOpens').value && $('fCloses').value) {
       parts.push(`Sign-ups for this ${kind} are open from ${localLabel($('fOpens').value)} until ${localLabel($('fCloses').value)}. ` +
-        `Read the rules and sign up in the app, under Leagues and Tournaments:\n${eventsUrl(editingId)}`);
+        `Read the rules and sign up in the app, under ${kind === 'tournament' ? 'Tournaments' : 'Leagues'}:\n${eventsUrl(kind, editingId)}`);
     }
     $('newsBody').value = parts.join('\n\n');
   }
@@ -228,6 +254,10 @@
     $('fRules').value = e ? e.rules : '';
     $('fOpens').value = e ? e.opens_local : '';
     $('fCloses').value = e ? e.closes_local : '';
+    $('fPlayStarts').value = e ? e.play_starts_on : '';
+    $('fPlayEnds').value = e ? e.play_ends_on : '';
+    $('fPlayTime').value = e ? e.play_time : '';
+    $('fLocation').value = e ? e.location : '';
     const post = e && e.news;
     $('announceLabel').textContent = post ? 'Update its announcement on the News page' : 'Announce it on the News page';
     $('fAnnounce').checked = !e;
@@ -244,7 +274,11 @@
   $('editBtn').addEventListener('click', () => openEditor(current()));
   $('cancelBtn').addEventListener('click', () => { $('editPanel').hidden = true; });
   $('fAnnounce').addEventListener('change', () => { $('newsFields').hidden = !$('fAnnounce').checked; });
-  ['fKind', 'fName', 'fDescription', 'fOpens', 'fCloses'].forEach(id =>
+  // A one-day tournament: the last day follows the first until it's changed.
+  $('fPlayStarts').addEventListener('change', () => {
+    if (!$('fPlayEnds').value || $('fPlayEnds').value < $('fPlayStarts').value) $('fPlayEnds').value = $('fPlayStarts').value;
+  });
+  ['fKind', 'fName', 'fDescription', 'fOpens', 'fCloses', 'fPlayStarts', 'fPlayEnds', 'fPlayTime', 'fLocation'].forEach(id =>
     $(id).addEventListener('input', () => { if (!newsTouched) autoNews(); }));
   ['newsTitle', 'newsBody'].forEach(id => $(id).addEventListener('input', () => { newsTouched = true; }));
   $('rewriteBtn').addEventListener('click', () => { newsTouched = false; autoNews(); });
@@ -259,6 +293,8 @@
         p_id: editingId, p_kind: $('fKind').value, p_name: $('fName').value,
         p_description: $('fDescription').value, p_rules: $('fRules').value,
         p_opens: $('fOpens').value, p_closes: $('fCloses').value,
+        p_play_starts: $('fPlayStarts').value, p_play_ends: $('fPlayEnds').value,
+        p_play_time: $('fPlayTime').value, p_location: $('fLocation').value,
         p_news_title: announce ? $('newsTitle').value : null, p_news_body: announce ? $('newsBody').value : null
       });
       $('editPanel').hidden = true;
@@ -267,7 +303,7 @@
       showDetail(id);
       showMessage($('detailMsg'), (isNew ? 'Saved.' : 'Changes saved.') +
         (announce ? ' The announcement is on the News page.' : '') +
-        (isNew && current().status !== 'closed' ? ' Would you like to email members an invitation? Choose who below.' : ''), 'ok');
+        (isNew && ['open', 'upcoming'].includes(current().status) ? ' Would you like to email members an invitation? Choose who below.' : ''), 'ok');
     } catch (err) { showMessage($('editMsg'), err.message); }
   });
 
@@ -290,12 +326,14 @@
   function renderDetail() {
     const e = current();
     $('dName').textContent = e.name;
-    $('dWhen').innerHTML = `<span class="kind">${esc(e.kind)}</span> · Sign-ups ${esc(fmtDateTime(e.signups_open_at))} –
+    $('dWhen').innerHTML = `<span class="kind">${esc(e.kind)}</span> · ${esc(playDates(e.play_starts_on, e.play_ends_on))},
+      ${esc(e.play_time)} · ${esc(e.location)}<br>Sign-ups ${esc(fmtDateTime(e.signups_open_at))} –
       ${esc(fmtDateTime(e.signups_close_at))} · <span class="status-${e.status}">${STATUS[e.status]}</span>` +
       (e.news ? ' · Announced on the News page' : '');
-    $('viewLink').href = eventsUrl(e.id);
-    $('inviteClosed').hidden = e.status !== 'closed';
-    $('inviteBox').hidden = e.status === 'closed';
+    $('viewLink').href = eventsUrl(e.kind, e.id);
+    const closed = e.status === 'closed' || e.status === 'finished';
+    $('inviteClosed').hidden = !closed;
+    $('inviteBox').hidden = closed;
     const sent = Object.values(e.invites);
     const failed = sent.filter(i => i.error).length;
     $('invitedSoFar').textContent = sent.length

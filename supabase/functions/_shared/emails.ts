@@ -90,6 +90,16 @@ export function eventTime(iso: string): string {
   });
 }
 
+// "Wednesday, January 7 to Wednesday, March 25, 2027", or one day:
+// "Saturday, March 7, 2027". Dates are 'YYYY-MM-DD'.
+export function eventDates(starts: string, ends: string): string {
+  const day = (d: string, year: boolean) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", {
+    timeZone: "UTC", weekday: "long", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}),
+  });
+  if (starts === ends) return day(starts, true);
+  return `${day(starts, starts.slice(0, 4) !== ends.slice(0, 4))} to ${day(ends, true)}`;
+}
+
 // One line per player whose Casual Play time lines up with yours:
 // "Alice Johnson (F, 3.5) alice@example.com: free 8:00 – 9:30 AM (new)".
 // "(new)" only when some of the players were in an earlier email.

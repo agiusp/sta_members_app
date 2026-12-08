@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Leagues and Tournaments</title>
+<title>Leagues</title>
 <link rel="stylesheet" href="styles.css">
 <style>
   .event { border-top: 1px solid #eceef1; padding: 18px 0; }
@@ -23,16 +23,24 @@
     border: 1px solid #cbd2d9; border-radius: 6px; color: var(--ink);
   }
   .who { font-size: 13px; color: var(--muted); margin-top: 10px; }
-  .kind { text-transform: capitalize; }
-  #past summary { font-family: var(--serif); font-size: 18px; font-weight: 400; margin: 10px 0; }
+  .facts { font-size: 14px; margin: 0 0 10px; line-height: 1.6; }
+  .facts strong { display: inline-block; min-width: 52px; }
+  .dev-only { border: 1px dashed #cbd2d9; border-radius: 8px; padding: 0 12px; margin-top: 12px; }
 </style>
 </head>
-<body data-page="Leagues and Tournaments" data-section="events">
+<body data-page="Leagues" data-section="league">
+<script>
+  // events.html?kind=league (Leagues) or ?kind=tournament (Tournaments)
+  (function () {
+    const t = new URLSearchParams(location.search).get('kind') === 'tournament';
+    document.body.dataset.section = t ? 'tournament' : 'league';
+    document.body.dataset.page = t ? 'Tournaments' : 'Leagues';
+  })();
+</script>
 
 <main class="page">
 <section class="panel">
   <div id="events"><p class="muted">Loading…</p></div>
-  <details id="past" hidden><summary>Past sign-ups</summary><div id="pastList"></div></details>
   <div id="msg"></div>
 </section>
 </main>
@@ -46,33 +54,42 @@
 (function () {
   const { esc, rpc, fmtDateTime, showMessage } = STA;
   const $ = id => document.getElementById(id);
-  let events = [];
+  const kind = document.body.dataset.section;   // 'league' or 'tournament'
+  const plural = kind === 'tournament' ? 'tournaments' : 'leagues';
+  let events = [], appNow = null;   // appNow: the app's clock (the test clock in test mode)
   const wanted = Number(new URLSearchParams(location.search).get('event')) || null;
 
   // Escapes the text, then turns https:// addresses into links.
   const linkify = text => esc(text).replace(/https:\/\/[^\s<]+[^\s<.,;:!?)'"]/g,
     url => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`);
 
+  // 'YYYY-MM-DD' -> "Wed, Jan 7, 2027"
+  const day = (d, year = true) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', {
+    timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  const playDates = e => e.play_starts_on === e.play_ends_on ? day(e.play_starts_on)
+    : `${day(e.play_starts_on, e.play_starts_on.slice(0, 4) !== e.play_ends_on.slice(0, 4))} – ${day(e.play_ends_on)}`;
+
   async function start() {
     if (!(await STA.initPage())) return;
     await load();
     const el = wanted && document.querySelector(`.event[data-id="${wanted}"]`);
     if (el) {
-      if (el.closest('#past')) $('past').open = true;
       el.classList.add('highlight');
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
   async function load() {
-    try { events = (await rpc('events_list')).events; }
+    try { ({ events, now: appNow } = await rpc('events_list', { p_kind: kind })); }
     catch (err) { $('events').innerHTML = ''; showMessage($('msg'), err.message); return; }
-    const current = events.filter(e => e.status !== 'closed');
-    const past = events.filter(e => e.status === 'closed');
-    $('events').innerHTML = current.length ? current.map(card).join('')
-      : `<p class="muted" style="margin:0">${STA.msg('events_none')}</p>`;
-    $('past').hidden = !past.length;
-    $('pastList').innerHTML = past.map(card).join('');
+    // Developers get every one; members only see these. A developer following
+    // "See it as members do" also sees the one they asked for.
+    const shown = events.filter(e => e.visible);
+    const extra = events.find(e => !e.visible && e.id === wanted);
+    $('events').innerHTML = (shown.length ? shown.map(card).join('')
+      : `<p class="muted" style="margin:0">${STA.msg('events_none', { kind: plural })}</p>`) +
+      (extra ? `<div class="dev-only"><p class="muted">Only developers see this one here right now: members see it while
+        sign-ups are open, and those who signed up see it until its last day of play.</p>${card(extra)}</div>` : '');
   }
 
   function when(e) {
@@ -81,10 +98,24 @@
     return `Sign-ups closed ${esc(fmtDateTime(e.signups_close_at))}.`;
   }
 
+  function badge(e) {
+    const b = [];
+    if (e.is_new) b.push('<span class="badge wait">New</span>');
+    if (e.signed_up) b.push('<span class="badge spot">You\'re signed up</span>');
+    else if (e.status === 'open') b.push('<span class="badge wait">Sign-ups open</span>');
+    if (e.status === 'closed') b.push(underWay(e) ? '<span class="badge none">Under way</span>' : '<span class="badge none">Sign-ups closed</span>');
+    if (e.status === 'finished') b.push('<span class="badge none">Finished</span>');
+    if (e.status === 'upcoming') b.push('<span class="badge none">Coming up</span>');
+    return b.join(' ');
+  }
+
+  // Has its first day of play come (US Eastern)?
+  function underWay(e) {
+    const today = new Date(appNow || Date.now()).toLocaleDateString('en-CA', { timeZone: STA.TZ });
+    return e.play_starts_on <= today;
+  }
+
   function card(e) {
-    const badge = e.signed_up ? '<span class="badge spot">You\'re signed up</span>'
-      : e.status === 'open' ? '<span class="badge wait">Sign-ups open</span>'
-      : e.status === 'upcoming' ? '<span class="badge none">Coming up</span>' : '';
     let box = '';
     if (e.status === 'open') {
       box = `<div class="signup-box">
@@ -99,12 +130,13 @@
         <div class="msg-slot" data-slot="${e.id}"></div>
       </div>`;
     } else if (e.signed_up && e.status === 'closed') {
-      box = '<p class="muted">You signed up. To withdraw now, contact the program organizers.</p>';
+      box = '<p class="muted">You\'re in. To withdraw now, contact the program organizers.</p>';
     }
     return `<article class="event" data-id="${e.id}">
-      <h2>${esc(e.name)} ${badge}</h2>
-      <div class="muted kind">${esc(e.kind)}</div>
+      <h2>${esc(e.name)} ${badge(e)}</h2>
       <div class="when">${when(e)}</div>
+      <div class="facts"><strong>When</strong> ${esc(playDates(e))}${e.play_time ? `, ${esc(e.play_time)}` : ''}<br>
+        <strong>Where</strong> ${esc(e.location || 'to be announced')}</div>
       ${e.description ? `<div class="text">${linkify(e.description)}</div>` : ''}
       ${e.rules ? `<details${wanted === e.id ? ' open' : ''}><summary>Rules</summary><div class="text">${linkify(e.rules)}</div></details>` : ''}
       ${box}
