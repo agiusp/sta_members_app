@@ -82,6 +82,14 @@ export function casualWhen(startsIso: string, endsIso: string): string {
   return `${day}, ${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
 }
 
+// "Monday, December 1, 9:00 AM" (US Eastern)
+export function eventTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric",
+    hour: "numeric", minute: "2-digit",
+  });
+}
+
 // One line per player whose Casual Play time lines up with yours:
 // "Alice Johnson (F, 3.5) alice@example.com: free 8:00 – 9:30 AM (new)".
 // "(new)" only when some of the players were in an earlier email.

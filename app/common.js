@@ -81,10 +81,10 @@ window.STA = (function () {
     { key: 'inactive', group: 'Access', name: 'Membership not renewed (Inactive members)',
       where: 'Every page, for members marked Inactive in the Members table',
       text: "Our records show that your STA membership has not been renewed for this year. Please pay your membership dues, and your access to the STA Members App will be restored." },
-    { key: 'feature_off', group: 'Access', name: 'Not available yet (Casual Play, My Rating)',
-      where: 'The Casual Play and My Rating pages, if someone opens one from an old link while it is switched off (Settings > App settings)',
+    { key: 'feature_off', group: 'Access', name: 'Not available yet (Casual Play, My Rating, Leagues and Tournaments)',
+      where: 'The Casual Play, My Rating and Leagues and Tournaments pages, if someone opens one from an old link while it is switched off (Settings > App settings)',
       text: '{{feature}} isn\'t available yet. Watch the News page for when it opens.',
-      placeholders: { feature: '"Casual Play" or "My Rating"' } },
+      placeholders: { feature: '"Casual Play", "My Rating" or "Leagues and Tournaments"' } },
     { key: 'not_sunday', group: 'Access', name: 'Not approved for Sunday Doubles',
       where: 'The Sunday Doubles pages, for members with Sunday Doubles = No',
       text: 'Sunday Doubles is for advanced players approved by the Sunday Doubles program manager. If you would like to join, please contact the program manager.' },
@@ -123,6 +123,10 @@ window.STA = (function () {
       placeholders: { date: 'the Sunday\'s date' } },
     { key: 'casual_intro', group: 'Casual Play', name: 'How Casual Play works', where: 'Casual Play page, under the levels and Emails settings',
       text: 'Other members see the sex and play level of everyone who posts a time, and your name only if you show it for that time. An orange ring on one of your times means another player at a level that suits you both is free for at least an hour then: a possible singles game. A green ring means three such players are free together: a possible doubles game. Your name and email address only go to players in a game with you who also choose Yes for "Share my contact info for games". When everyone in a game shares, click the ring to copy their email addresses. If you share and some players don\'t, you can have the app email them about the game. With "Email me" on, you also hear by email when players\' times line up with yours.' },
+    { key: 'events_none', group: 'Leagues and Tournaments', name: 'Nothing to sign up for', where: 'Leagues and Tournaments page, when no sign-ups are open or coming up',
+      text: 'There are no leagues or tournaments to sign up for right now. Watch the News page for the next one.' },
+    { key: 'events_note', group: 'Leagues and Tournaments', name: 'Note when signing up', where: 'Leagues and Tournaments page, above the note box when signing up',
+      text: 'Anything the organizers should know (optional), e.g. your partner\'s name or dates you can\'t play. Only the organizers see it.' },
     { key: 'news_website', group: 'News', name: 'Club website note', where: 'News page, under the posts',
       text: 'Club events, schedules and membership forms are on the club website: {{website}}', placeholders: { website: 'the club website link (Settings > App settings)' } }
   ];
@@ -163,11 +167,13 @@ window.STA = (function () {
       { key: 'rating', label: 'My Rating', href: 'rating.html' },
       { key: 'report', label: 'Report a game', href: 'rating-report.html' },
       { key: 'how', label: 'How it works', href: 'rating-how.html' }] },
+    { key: 'events', label: 'Leagues and Tournaments', href: 'events.html', feature: 'events_on' },
     { key: 'dev', label: 'Developers', href: 'members.html', devOnly: true, tabs: [
       { key: 'members', label: 'Members', href: 'members.html' },
       { key: 'sunday', label: 'Sunday Program', href: 'developer.html' },
       { key: 'scheduler', label: 'Scheduler', href: 'scheduler.html' },
       { key: 'ratings', label: 'Ratings', href: 'dev-ratings.html', feature: 'rating_on' },
+      { key: 'events', label: 'Leagues and Tournaments', href: 'dev-events.html', feature: 'events_on' },
       { key: 'settings', label: 'Settings', href: 'settings.html' }] }
   ];
   const BRAND_CACHE = 'sta-branding';
@@ -177,7 +183,7 @@ window.STA = (function () {
   let isDev = false;
   let isSunday = false;   // approved for Sunday Doubles
   let isMember = true;    // Active member (Inactive members see only the dues message)
-  let features = { casual_on: true, rating_on: true };  // switched on (Settings > App settings)
+  let features = { casual_on: true, rating_on: true, events_on: false };  // switched on (Settings > App settings)
 
   // "STA - STA Members App" shows as "STA" with "STA Members App" under it.
   function splitName(name) {
@@ -298,7 +304,7 @@ window.STA = (function () {
     isMember = me.member === true;
     isDev = isMember && me.developer === true;
     isSunday = isMember && me.sunday_doubles === true;
-    features = { casual_on: me.casual_on !== false, rating_on: me.rating_on !== false };
+    features = { casual_on: me.casual_on !== false, rating_on: me.rating_on !== false, events_on: me.events_on === true };
     try { sessionStorage.setItem(ACCESS_CACHE, JSON.stringify({ user: session.user.id, developer: isDev, sunday_doubles: isSunday, member: isMember, features })); }
     catch (_) { /* storage blocked */ }
     renderHeader();

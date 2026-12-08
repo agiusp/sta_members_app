@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leagues and Tournaments</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  .event { border-top: 1px solid #eceef1; padding: 18px 0; }
+  .event:first-child { border-top: none; padding-top: 4px; }
+  .event.highlight { background: #fffbea; margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: 8px; }
+  .event h2 { margin-bottom: 2px; }
+  .event h2 .badge { vertical-align: middle; }
+  .when { font-size: 14px; font-weight: 600; margin: 4px 0 10px; }
+  .text { white-space: pre-wrap; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+  .text a { color: var(--accent); }
+  details { margin: 10px 0; }
+  summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  details .text { margin-top: 8px; background: #f7f8fa; border: 1px solid #e2e5e9; border-radius: 6px; padding: 10px 12px; font-size: 14px; }
+  .signup-box { border: 1px solid #e2e5e9; border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+  .signup-box textarea {
+    width: 100%; min-height: 54px; font: inherit; font-size: 14px; padding: 8px 9px;
+    border: 1px solid #cbd2d9; border-radius: 6px; color: var(--ink);
+  }
+  .who { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .kind { text-transform: capitalize; }
+  #past summary { font-family: var(--serif); font-size: 18px; font-weight: 400; margin: 10px 0; }
+</style>
+</head>
+<body data-page="Leagues and Tournaments" data-section="events">
+
+<main class="page">
+<section class="panel">
+  <div id="events"><p class="muted">Loading…</p></div>
+  <details id="past" hidden><summary>Past sign-ups</summary><div id="pastList"></div></details>
+  <div id="msg"></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"
+        integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok"
+        crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  const { esc, rpc, fmtDateTime, showMessage } = STA;
+  const $ = id => document.getElementById(id);
+  let events = [];
+  const wanted = Number(new URLSearchParams(location.search).get('event')) || null;
+
+  // Escapes the text, then turns https:// addresses into links.
+  const linkify = text => esc(text).replace(/https:\/\/[^\s<]+[^\s<.,;:!?)'"]/g,
+    url => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`);
+
+  async function start() {
+    if (!(await STA.initPage())) return;
+    await load();
+    const el = wanted && document.querySelector(`.event[data-id="${wanted}"]`);
+    if (el) {
+      if (el.closest('#past')) $('past').open = true;
+      el.classList.add('highlight');
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  async function load() {
+    try { events = (await rpc('events_list')).events; }
+    catch (err) { $('events').innerHTML = ''; showMessage($('msg'), err.message); return; }
+    const current = events.filter(e => e.status !== 'closed');
+    const past = events.filter(e => e.status === 'closed');
+    $('events').innerHTML = current.length ? current.map(card).join('')
+      : `<p class="muted" style="margin:0">${STA.msg('events_none')}</p>`;
+    $('past').hidden = !past.length;
+    $('pastList').innerHTML = past.map(card).join('');
+  }
+
+  function when(e) {
+    if (e.status === 'upcoming') return `Sign-ups open ${esc(fmtDateTime(e.signups_open_at))} and close ${esc(fmtDateTime(e.signups_close_at))}.`;
+    if (e.status === 'open') return `Sign-ups are open until ${esc(fmtDateTime(e.signups_close_at))}.`;
+    return `Sign-ups closed ${esc(fmtDateTime(e.signups_close_at))}.`;
+  }
+
+  function card(e) {
+    const badge = e.signed_up ? '<span class="badge spot">You\'re signed up</span>'
+      : e.status === 'open' ? '<span class="badge wait">Sign-ups open</span>'
+      : e.status === 'upcoming' ? '<span class="badge none">Coming up</span>' : '';
+    let box = '';
+    if (e.status === 'open') {
+      box = `<div class="signup-box">
+        <label>${STA.msg('events_note')}
+          <textarea maxlength="300" data-note="${e.id}">${esc(e.my_note || '')}</textarea></label>
+        <div class="row" style="margin-top:10px">
+          ${e.signed_up
+            ? `<button class="secondary" data-act="save" data-id="${e.id}">Save note</button>
+               <button class="danger" data-act="withdraw" data-id="${e.id}">Withdraw</button>`
+            : `<button data-act="signup" data-id="${e.id}">Sign me up</button>`}
+        </div>
+        <div class="msg-slot" data-slot="${e.id}"></div>
+      </div>`;
+    } else if (e.signed_up && e.status === 'closed') {
+      box = '<p class="muted">You signed up. To withdraw now, contact the program organizers.</p>';
+    }
+    return `<article class="event" data-id="${e.id}">
+      <h2>${esc(e.name)} ${badge}</h2>
+      <div class="muted kind">${esc(e.kind)}</div>
+      <div class="when">${when(e)}</div>
+      ${e.description ? `<div class="text">${linkify(e.description)}</div>` : ''}
+      ${e.rules ? `<details${wanted === e.id ? ' open' : ''}><summary>Rules</summary><div class="text">${linkify(e.rules)}</div></details>` : ''}
+      ${box}
+      <div class="who">${e.players.length
+        ? `Signed up (${e.players.length}): ${e.players.map(esc).join(', ')}`
+        : e.status === 'upcoming' ? '' : 'Nobody has signed up yet.'}</div>
+    </article>`;
+  }
+
+  document.querySelector('main').addEventListener('click', async ev => {
+    const btn = ev.target.closest('button[data-act]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const slot = document.querySelector(`[data-slot="${id}"]`);
+    const note = document.querySelector(`[data-note="${id}"]`).value;
+    showMessage(slot, '');
+    if (btn.dataset.act === 'withdraw' && btn.dataset.confirm !== 'yes') {
+      // Two clicks to withdraw (no pop-up): the first click asks for confirmation.
+      btn.dataset.confirm = 'yes';
+      btn.textContent = 'Click again to withdraw';
+      return;
+    }
+    btn.disabled = true;
+    try {
+      if (btn.dataset.act === 'withdraw') await rpc('event_withdraw', { p_event: id });
+      else await rpc('event_signup', { p_event: id, p_note: note });
+      await load();
+      const done = { signup: 'You\'re signed up.', save: 'Note saved.', withdraw: 'You\'ve withdrawn.' }[btn.dataset.act];
+      showMessage(document.querySelector(`[data-slot="${id}"]`) || $('msg'), done, 'ok');
+    } catch (err) {
+      btn.disabled = false;
+      showMessage(slot, err.message);
+    }
+  });
+
+  start().catch(err => showMessage($('msg'), err.message));
+})();
+</script>
+</body>
+</html>

@@ -99,11 +99,14 @@
       it leaves the menu, and its emails stop.
       <strong>Casual Play</strong> Off also hides Casual Play Settings.
       <strong>Ratings</strong> Off hides My Rating, Developers &gt; Ratings and the Dynamic Level column, and the Scheduler uses each
-      player's Level. Sunday Game Reviews still work as usual, and their scores are still collected, so ratings are ready when it's switched On.</p>
+      player's Level. Sunday Game Reviews still work as usual, and their scores are still collected, so ratings are ready when it's switched On.
+      <strong>Leagues and Tournaments</strong> On adds a Leagues and Tournaments page for members and a Developers tab where you
+      create a league or tournament, announce it on the News page and email members an invitation to sign up.</p>
     <div class="row">
       <strong style="font-size:14px">On:</strong>
       <label class="check"><input type="checkbox" id="featCasual"> Casual Play</label>
       <label class="check"><input type="checkbox" id="featRating"> Ratings</label>
+      <label class="check"><input type="checkbox" id="featEvents"> Leagues and Tournaments</label>
       <button id="saveFeaturesBtn">Save</button>
     </div>
     <div id="featuresMsg"></div>
@@ -148,6 +151,13 @@
     <div class="panel-title">Invitation email</div>
     <p class="muted">Sent when a developer clicks Send Invite in the Members table. It can't be switched off: it's how members join the app.</p>
     <div class="email-list" data-group="app"></div>
+  </section>
+
+  <section class="panel" id="eventsEmailPanel" hidden>
+    <div class="panel-title">Leagues and Tournaments email</div>
+    <p class="muted">Sent when a developer emails members an invitation to sign up for a league or tournament
+      (Developers &gt; Leagues and Tournaments). It's only sent when a developer asks, so it has no On/Off switch.</p>
+    <div class="email-list" data-group="events"></div>
   </section>
   </div>
 
@@ -237,7 +247,8 @@
   const { client, esc, rpc, fmtDateTime, showMessage } = STA;
   const $ = id => document.getElementById(id);
   let emails = [], schedule = [], myEmail = '', contacts = '', switches = {};
-  const groupOf = key => key === 'setup_invite' ? 'app' : key.startsWith('casual_') ? 'casual' : 'sunday';
+  const groupOf = key => key === 'setup_invite' ? 'app' : key === 'event_invite' ? 'events'
+    : key.startsWith('casual_') ? 'casual' : 'sunday';
   const isOn = key => switches[key] !== false;
   let brand = null, logo = null; // logo: data URL or null
 
@@ -360,6 +371,8 @@
     $('levelsPanel').hidden = !a.rating_on;   // Dynamic Level comes from Ratings
     $('featCasual').checked = a.casual_on;
     $('featRating').checked = a.rating_on;
+    $('featEvents').checked = a.events_on;
+    $('eventsEmailPanel').hidden = !a.events_on;
     $('backupEmail').value = a.backup_email || '';
     $('backupStatus').textContent = !a.backup_email ? 'Backup emails are off.'
       : (a.backup_sent_at ? `Last backup email: ${fmtDateTime(a.backup_sent_at)}${a.backup_error ? ' (it failed: ' + a.backup_error + ')' : ''}.`
@@ -370,7 +383,8 @@
 
   $('saveFeaturesBtn').addEventListener('click', async () => {
     try {
-      renderAppSettings(await rpc('dev_save_features', { p_casual: $('featCasual').checked, p_rating: $('featRating').checked }));
+      renderAppSettings(await rpc('dev_save_features', { p_casual: $('featCasual').checked, p_rating: $('featRating').checked,
+                                                         p_events: $('featEvents').checked }));
       try { sessionStorage.removeItem('sta-access'); } catch (_) { /* storage blocked */ }
       showMessage($('featuresMsg'), 'Saved. Everyone sees the change the next time they load a page.', 'ok');
       setTimeout(() => location.reload(), 1200);  // the menu and these tabs change too
@@ -551,7 +565,7 @@
   function emailCard(e) {
       const c = current(e);
       const on = isOn(e.key);
-      const toggle = e.key === 'setup_invite' ? '' :
+      const toggle = e.key === 'setup_invite' || e.key === 'event_invite' ? '' :
         `<label class="switch"><input type="checkbox" data-switch="${e.key}" ${on ? 'checked' : ''}> ${on ? 'On' : 'Off'}</label>`;
       return `<div class="email-card ${on ? '' : 'off'}" data-key="${e.key}">
         <div class="head"><h3>${esc(e.name)} ${e.edited ? '<span class="badge wait">Edited</span>' : '<span class="badge none">Default wording</span>'}

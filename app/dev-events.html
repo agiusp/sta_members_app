@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leagues and Tournaments</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body { --page-width: 980px; }
+  textarea.big {
+    width: 100%; min-height: 110px; font: inherit; font-size: 14px; padding: 8px 9px;
+    border: 1px solid #cbd2d9; border-radius: 6px; color: var(--ink);
+  }
+  #eventForm input[type="text"], #newsTitle { width: 100%; }
+  .announce { border: 1px dashed #cbd2d9; border-radius: 8px; padding: 12px 14px; margin-top: 14px; }
+  tr.pick { cursor: pointer; }
+  tr.pick:hover td { background: #f7f8fa; }
+  tr.pick.current td { background: #fffbea; }
+  .kind { text-transform: capitalize; }
+  .status-open { color: #1d5e30; font-weight: 600; } .status-upcoming { color: #6b4511; font-weight: 600; }
+  .status-closed { color: var(--muted); }
+  .people { max-height: 340px; overflow-y: auto; border: 1px solid #e2e5e9; border-radius: 6px; padding: 6px 10px; margin-top: 8px; }
+  .people label.check { font-size: 14px; font-weight: 400; color: var(--ink); padding: 3px 0; }
+  .people .tag { font-size: 12px; color: var(--muted); }
+  .people label.unavailable { color: var(--muted); }
+  .preview {
+    white-space: pre-wrap; font-size: 13px; background: #f7f8fa; border: 1px solid #e2e5e9;
+    border-radius: 6px; padding: 12px; margin-top: 10px;
+  }
+  .preview .subj { font-weight: 700; margin-bottom: 8px; }
+  .detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .detail-head h2 { margin: 0; }
+  td.note { white-space: pre-wrap; max-width: 260px; overflow-wrap: anywhere; }
+  td.nowrap { white-space: nowrap; }
+</style>
+</head>
+<body data-page="Leagues and Tournaments" data-section="dev" data-tab="events">
+
+<main class="page">
+<section class="panel">
+  <div class="detail-head">
+    <p class="muted" style="margin:0; flex:1; min-width:260px">Create a league or tournament with its sign-up period: members sign up
+      on their Leagues and Tournaments page while sign-ups are open. You can announce it on the News page and email members
+      an invitation. Times are US Eastern.</p>
+    <button id="newBtn">New league or tournament</button>
+  </div>
+  <div class="table-wrap" style="margin-top:14px" id="eventList"><p class="muted">Loading…</p></div>
+</section>
+
+<!-- Create or edit -->
+<section class="panel" id="editPanel" hidden>
+  <div class="panel-title" id="editTitle">New league or tournament</div>
+  <form id="eventForm" class="stack" style="max-width:none">
+    <div class="row">
+      <label>Type <select id="fKind"><option value="league">League</option><option value="tournament">Tournament</option></select></label>
+      <label style="flex:1; min-width:240px">Name <input type="text" id="fName" maxlength="100" required
+        placeholder="e.g. Winter Doubles League 2027"></label>
+    </div>
+    <label>Description (what, when, where, who can play, cost; links starting with https:// become clickable)
+      <textarea class="big" id="fDescription" maxlength="5000"></textarea></label>
+    <label>Rules
+      <textarea class="big" id="fRules" maxlength="10000" style="min-height:150px"></textarea></label>
+    <div class="row">
+      <label>Sign-ups open (US Eastern) <input type="datetime-local" id="fOpens" step="60" required></label>
+      <label>Sign-ups close (US Eastern) <input type="datetime-local" id="fCloses" step="60" required></label>
+    </div>
+    <div class="announce">
+      <label class="check" style="font-size:14px; color:var(--ink)"><input type="checkbox" id="fAnnounce">
+        <span id="announceLabel">Announce it on the News page</span></label>
+      <div id="newsFields" style="margin-top:10px">
+        <p class="muted" style="margin-top:0" id="newsHint">Written from the details above until you change it. You can also edit
+          or delete the post on the News page later.</p>
+        <label>News title <input id="newsTitle" maxlength="120"></label>
+        <label style="margin-top:8px">News text <textarea class="big" id="newsBody" maxlength="5000" style="min-height:140px"></textarea></label>
+        <div class="row" style="margin-top:8px"><button type="button" class="secondary" id="rewriteBtn">Write it again from the details above</button></div>
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit" id="saveBtn">Save</button>
+      <button type="button" class="secondary" id="cancelBtn">Cancel</button>
+    </div>
+  </form>
+  <div id="editMsg"></div>
+</section>
+
+<!-- One event: invitations and sign-ups -->
+<section class="panel" id="detailPanel" hidden>
+  <div class="detail-head">
+    <div><h2 id="dName"></h2><div class="muted" id="dWhen"></div></div>
+    <div class="row">
+      <button class="secondary" id="editBtn">Edit</button>
+      <a class="muted" id="viewLink" target="_blank" rel="noopener">See it as members do &#8599;</a>
+      <button class="danger" id="deleteBtn">Delete</button>
+    </div>
+  </div>
+  <div id="detailMsg"></div>
+
+  <div class="panel-title" style="margin-top:22px">Email members an invitation to sign up</div>
+  <div id="inviteClosed" class="muted" hidden>Sign-ups are closed, so no more invitations can be sent.</div>
+  <div id="inviteBox">
+    <p class="muted" id="invitedSoFar" style="margin-top:0"></p>
+    <div class="row">
+      <label class="check" style="font-size:14px; color:var(--ink)"><input type="radio" name="who" value="all" checked>
+        <span id="allLabel">All members who use the app and haven't signed up</span></label>
+      <label class="check" style="font-size:14px; color:var(--ink)"><input type="radio" name="who" value="some"> Choose members</label>
+    </div>
+    <div id="chooseBox" hidden>
+      <div class="row" style="margin-top:10px">
+        <label>Find <input id="peopleFilter" placeholder="Name, level or email" style="width:220px"></label>
+        <label>Show <select id="peopleShow">
+          <option value="">Everyone</option><option value="notsigned">Not signed up</option>
+          <option value="notemailed">Not emailed yet</option><option value="sd">Sunday Doubles players</option></select></label>
+        <button type="button" class="secondary" id="pickAllBtn">Tick all shown</button>
+        <button type="button" class="secondary" id="pickNoneBtn">Untick all</button>
+      </div>
+      <div class="people" id="people"></div>
+      <p class="muted">Members who haven't accepted their invitation to the app can't be emailed: they couldn't sign in to
+        sign up. Send them their app invitation from the Members table first.</p>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="secondary" id="previewBtn">Preview the email</button>
+      <button type="button" id="sendBtn">Email</button>
+    </div>
+    <p class="muted">The wording is in Developers &gt; Settings &gt; App settings &gt; Leagues and Tournaments email.
+      The club's email service sends at most 300 emails a day, counting every other email the app sends.</p>
+    <div id="previewBox"></div>
+    <div id="inviteMsg"></div>
+  </div>
+
+  <div class="panel-title" style="margin-top:22px">Sign-ups <span id="signupCount"></span></div>
+  <div class="row">
+    <label>Add a member <select id="addPlayer"></select></label>
+    <button type="button" class="secondary" id="addBtn">Add</button>
+    <button type="button" class="secondary" id="csvBtn">Download (CSV)</button>
+    <button type="button" class="secondary" id="copyBtn">Copy email addresses</button>
+  </div>
+  <div class="table-wrap" style="margin-top:12px" id="signups"></div>
+  <div id="signupMsg"></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"
+        integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok"
+        crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  const { esc, rpc, fmtDateTime, showMessage } = STA;
+  const $ = id => document.getElementById(id);
+  let data = { events: [] }, members = [];
+  let currentId = null;     // the event shown in detail
+  let editingId = null;     // the event in the form (null: a new one)
+  let newsTouched = false;  // the developer changed the News text by hand
+  const picked = new Set(); // members ticked under "Choose members"
+
+  const current = () => data.events.find(e => e.id === currentId);
+  const STATUS = { open: 'Sign-ups open', upcoming: 'Coming up', closed: 'Closed' };
+  const fullName = p => `${p.first_name} ${p.last_name}`;
+  const canEmail = m => m.membership === 'active' && m.app_access === 'yes';
+  const eventsUrl = id => new URL('events.html' + (id ? `?event=${id}` : ''), location.href).href;
+
+  // 'YYYY-MM-DDTHH:MM' (US Eastern wall-clock) -> "Mon, Dec 1, 9:00 AM ET"
+  function localLabel(v) {
+    const [d, t] = v.split('T');
+    const [y, m, day] = d.split('-').map(Number);
+    const [h, mi] = t.split(':').map(Number);
+    return new Date(Date.UTC(y, m - 1, day, h, mi)).toLocaleString('en-US', {
+      timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+  }
+
+  async function functionError(error) {
+    try { return (await error.context.json()).error || error.message; } catch (_) { return error.message; }
+  }
+
+  async function start() {
+    if (!(await STA.initPage())) return;
+    try {
+      [data, members] = await Promise.all([rpc('dev_events'), rpc('dev_members')]);
+    } catch (err) { $('eventList').innerHTML = ''; showMessage($('detailMsg'), err.message); return; }
+    renderList();
+    const want = Number(new URLSearchParams(location.search).get('event'));
+    if (want && data.events.some(e => e.id === want)) showDetail(want);
+  }
+
+  async function reload() {
+    data = await rpc('dev_events');
+    renderList();
+    if (currentId && current()) renderDetail(); else $('detailPanel').hidden = true;
+  }
+
+  // ---------- The list ----------
+  function renderList() {
+    $('eventList').innerHTML = data.events.length ? `<table>
+      <tr><th>Type</th><th>Name</th><th>Sign-ups</th><th>Status</th><th>Signed up</th><th>Emailed</th></tr>
+      ${data.events.map(e => `<tr class="pick${e.id === currentId ? ' current' : ''}" data-id="${e.id}">
+        <td class="kind">${esc(e.kind)}</td><td><strong>${esc(e.name)}</strong></td>
+        <td class="nowrap">${esc(fmtDateTime(e.signups_open_at))} – ${esc(fmtDateTime(e.signups_close_at))}</td>
+        <td class="status-${e.status}">${STATUS[e.status]}</td>
+        <td>${e.signups.length}</td><td>${Object.keys(e.invites).length}</td></tr>`).join('')}
+      </table>` : '<p class="muted" style="margin:0">No leagues or tournaments yet.</p>';
+  }
+  $('eventList').addEventListener('click', ev => {
+    const tr = ev.target.closest('tr[data-id]');
+    if (tr) showDetail(Number(tr.dataset.id));
+  });
+
+  // ---------- Create or edit ----------
+  function autoNews() {
+    const name = $('fName').value.trim();
+    const kind = $('fKind').value;
+    $('newsTitle').value = name ? `Sign up for ${name}` : '';
+    const parts = [];
+    if ($('fDescription').value.trim()) parts.push($('fDescription').value.trim());
+    if ($('fOpens').value && $('fCloses').value) {
+      parts.push(`Sign-ups for this ${kind} are open from ${localLabel($('fOpens').value)} until ${localLabel($('fCloses').value)}. ` +
+        `Read the rules and sign up in the app, under Leagues and Tournaments:\n${eventsUrl(editingId)}`);
+    }
+    $('newsBody').value = parts.join('\n\n');
+  }
+
+  function openEditor(e) {
+    editingId = e ? e.id : null;
+    $('editTitle').textContent = e ? `Edit ${e.name}` : 'New league or tournament';
+    $('fKind').value = e ? e.kind : 'league';
+    $('fName').value = e ? e.name : '';
+    $('fDescription').value = e ? e.description : '';
+    $('fRules').value = e ? e.rules : '';
+    $('fOpens').value = e ? e.opens_local : '';
+    $('fCloses').value = e ? e.closes_local : '';
+    const post = e && e.news;
+    $('announceLabel').textContent = post ? 'Update its announcement on the News page' : 'Announce it on the News page';
+    $('fAnnounce').checked = !e;
+    if (post) { $('newsTitle').value = post.title; $('newsBody').value = post.body; newsTouched = true; }
+    else { newsTouched = false; autoNews(); }
+    $('newsFields').hidden = !$('fAnnounce').checked;
+    showMessage($('editMsg'), '');
+    $('editPanel').hidden = false;
+    $('editPanel').scrollIntoView({ behavior: 'smooth' });
+    $('fName').focus({ preventScroll: true });
+  }
+
+  $('newBtn').addEventListener('click', () => openEditor(null));
+  $('editBtn').addEventListener('click', () => openEditor(current()));
+  $('cancelBtn').addEventListener('click', () => { $('editPanel').hidden = true; });
+  $('fAnnounce').addEventListener('change', () => { $('newsFields').hidden = !$('fAnnounce').checked; });
+  ['fKind', 'fName', 'fDescription', 'fOpens', 'fCloses'].forEach(id =>
+    $(id).addEventListener('input', () => { if (!newsTouched) autoNews(); }));
+  ['newsTitle', 'newsBody'].forEach(id => $(id).addEventListener('input', () => { newsTouched = true; }));
+  $('rewriteBtn').addEventListener('click', () => { newsTouched = false; autoNews(); });
+
+  $('eventForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    showMessage($('editMsg'), '');
+    const announce = $('fAnnounce').checked;
+    const isNew = editingId === null;
+    try {
+      const id = await rpc('dev_save_event', {
+        p_id: editingId, p_kind: $('fKind').value, p_name: $('fName').value,
+        p_description: $('fDescription').value, p_rules: $('fRules').value,
+        p_opens: $('fOpens').value, p_closes: $('fCloses').value,
+        p_news_title: announce ? $('newsTitle').value : null, p_news_body: announce ? $('newsBody').value : null
+      });
+      $('editPanel').hidden = true;
+      currentId = id;
+      await reload();
+      showDetail(id);
+      showMessage($('detailMsg'), (isNew ? 'Saved.' : 'Changes saved.') +
+        (announce ? ' The announcement is on the News page.' : '') +
+        (isNew && current().status !== 'closed' ? ' Would you like to email members an invitation? Choose who below.' : ''), 'ok');
+    } catch (err) { showMessage($('editMsg'), err.message); }
+  });
+
+  // ---------- One event ----------
+  function showDetail(id) {
+    currentId = id;
+    picked.clear();
+    document.querySelector('input[name="who"][value="all"]').checked = true;
+    $('chooseBox').hidden = true;
+    $('previewBox').innerHTML = '';
+    ['detailMsg', 'inviteMsg', 'signupMsg'].forEach(x => showMessage($(x), ''));
+    $('deleteBtn').dataset.confirm = '';
+    $('deleteBtn').textContent = 'Delete';
+    renderList();
+    renderDetail();
+    $('detailPanel').hidden = false;
+    $('detailPanel').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function renderDetail() {
+    const e = current();
+    $('dName').textContent = e.name;
+    $('dWhen').innerHTML = `<span class="kind">${esc(e.kind)}</span> · Sign-ups ${esc(fmtDateTime(e.signups_open_at))} –
+      ${esc(fmtDateTime(e.signups_close_at))} · <span class="status-${e.status}">${STATUS[e.status]}</span>` +
+      (e.news ? ' · Announced on the News page' : '');
+    $('viewLink').href = eventsUrl(e.id);
+    $('inviteClosed').hidden = e.status !== 'closed';
+    $('inviteBox').hidden = e.status === 'closed';
+    const sent = Object.values(e.invites);
+    const failed = sent.filter(i => i.error).length;
+    $('invitedSoFar').textContent = sent.length
+      ? `Emailed so far: ${sent.length} member(s), most recently ${fmtDateTime(sent.map(i => i.sent_at).sort().pop())}.` +
+        (failed ? ` ${failed} of the last emails failed; you can send those again.` : '')
+      : 'Nobody has been emailed about this one yet.';
+    renderPeople();
+    renderSignups();
+  }
+
+  // ---------- Invitations ----------
+  const signedUp = () => new Set(current().signups.map(s => s.player_id));
+  const allCount = () => { const s = signedUp(); return members.filter(m => canEmail(m) && !s.has(m.player_id)).length; };
+  const who = () => document.querySelector('input[name="who"]:checked').value;
+
+  function renderPeople() {
+    const e = current();
+    const s = signedUp();
+    $('allLabel').textContent = `All members who use the app and haven't signed up (${allCount()})`;
+    const q = $('peopleFilter').value.trim().toLowerCase();
+    const show = $('peopleShow').value;
+    const list = members.filter(m => {
+      if (q && !`${fullName(m)} ${m.level || ''} ${m.email}`.toLowerCase().includes(q)) return false;
+      if (show === 'notsigned' && s.has(m.player_id)) return false;
+      if (show === 'notemailed' && e.invites[m.player_id]) return false;
+      if (show === 'sd' && !m.sunday_doubles) return false;
+      return true;
+    });
+    $('people').innerHTML = list.map(m => {
+      const ok = canEmail(m);
+      const inv = e.invites[m.player_id];
+      const tags = [m.level, s.has(m.player_id) ? 'signed up' : '',
+        inv ? (inv.error ? 'email failed' : `emailed ${fmtDateTime(inv.sent_at)}`) : '',
+        !ok ? (m.membership !== 'active' ? 'Inactive' : 'hasn\'t joined the app') : ''].filter(Boolean);
+      return `<label class="check${ok ? '' : ' unavailable'}"><input type="checkbox" data-pick="${m.player_id}"
+        ${ok ? '' : 'disabled'} ${picked.has(m.player_id) ? 'checked' : ''}>
+        ${esc(m.last_name)}, ${esc(m.first_name)} <span class="tag">${esc(tags.join(' · '))}</span></label>`;
+    }).join('') || '<p class="muted">Nobody matches.</p>';
+    updateSendLabel();
+  }
+
+  function updateSendLabel() {
+    const n = who() === 'all' ? allCount() : picked.size;
+    $('sendBtn').textContent = `Email ${n} member${n === 1 ? '' : 's'}`;
+    $('sendBtn').disabled = n === 0;
+    $('sendBtn').dataset.confirm = '';
+  }
+
+  document.querySelectorAll('input[name="who"]').forEach(r => r.addEventListener('change', () => {
+    $('chooseBox').hidden = who() !== 'some';
+    updateSendLabel();
+  }));
+  $('peopleFilter').addEventListener('input', renderPeople);
+  $('peopleShow').addEventListener('change', renderPeople);
+  $('people').addEventListener('change', ev => {
+    const box = ev.target.closest('input[data-pick]');
+    if (!box) return;
+    const id = Number(box.dataset.pick);
+    if (box.checked) picked.add(id); else picked.delete(id);
+    updateSendLabel();
+  });
+  $('pickAllBtn').addEventListener('click', () => {
+    $('people').querySelectorAll('input[data-pick]:not(:disabled)').forEach(b => picked.add(Number(b.dataset.pick)));
+    renderPeople();
+  });
+  $('pickNoneBtn').addEventListener('click', () => { picked.clear(); renderPeople(); });
+
+  const inviteBody = extra => ({ event_id: currentId, players: who() === 'all' ? null : [...picked], ...extra });
+
+  $('previewBtn').addEventListener('click', async () => {
+    showMessage($('inviteMsg'), '');
+    if ($('previewBox').innerHTML) { $('previewBox').innerHTML = ''; $('previewBtn').textContent = 'Preview the email'; return; }
+    const { data: r, error } = await STA.client.functions.invoke('event-invite', { body: inviteBody({ preview: true }) });
+    if (error) { showMessage($('inviteMsg'), await functionError(error)); return; }
+    $('previewBox').innerHTML = `<div class="preview"><div class="subj">Subject: ${esc(r.email.subject)}</div>${esc(r.email.text)}</div>`;
+    $('previewBtn').textContent = 'Hide preview';
+  });
+
+  $('sendBtn').addEventListener('click', async () => {
+    const btn = $('sendBtn');
+    showMessage($('inviteMsg'), '');
+    // Two clicks to send (no pop-up): the first click asks for confirmation.
+    if (btn.dataset.confirm !== 'yes') {
+      btn.dataset.confirm = 'yes';
+      btn.textContent = btn.textContent + ': click again to send';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    const { data: r, error } = await STA.client.functions.invoke('event-invite', { body: inviteBody() });
+    const msg = error ? await functionError(error) : null;
+    picked.clear();
+    await reload();
+    if (msg) showMessage($('inviteMsg'), msg);
+    else showMessage($('inviteMsg'), `Sent ${r.sent} invitation${r.sent === 1 ? '' : 's'}.`, 'ok');
+  });
+
+  // ---------- Sign-ups ----------
+  function renderSignups() {
+    const e = current();
+    const s = signedUp();
+    $('signupCount').textContent = `(${e.signups.length})`;
+    $('addPlayer').innerHTML = '<option value="">Choose a member…</option>' + members
+      .filter(m => m.membership === 'active' && !s.has(m.player_id))
+      .map(m => `<option value="${m.player_id}">${esc(m.last_name)}, ${esc(m.first_name)}${m.level ? ` (${esc(m.level)})` : ''}</option>`).join('');
+    $('signups').innerHTML = e.signups.length ? `<table>
+      <tr><th>#</th><th>Name</th><th>Level</th><th>Sex</th><th>Email</th><th>Note</th><th>Signed up</th><th></th></tr>
+      ${e.signups.map((p, i) => `<tr><td>${i + 1}</td><td class="nowrap">${esc(fullName(p))}</td><td>${esc(p.level || '')}</td>
+        <td>${esc(p.sex || '')}</td><td>${esc(p.email)}</td><td class="note">${esc(p.note)}</td>
+        <td class="nowrap">${esc(fmtDateTime(p.signed_up_at))}${p.added_by ? `<br><span class="muted">added by ${esc(p.added_by)}</span>` : ''}</td>
+        <td><button class="danger" data-remove="${p.player_id}" style="min-height:30px; padding:4px 10px; font-size:13px">Remove</button></td></tr>`).join('')}
+      </table>` : '<p class="muted">Nobody has signed up yet.</p>';
+  }
+
+  $('addBtn').addEventListener('click', async () => {
+    showMessage($('signupMsg'), '');
+    if (!$('addPlayer').value) return;
+    try {
+      await rpc('dev_event_signup', { p_event: currentId, p_player: Number($('addPlayer').value), p_add: true });
+      await reload();
+    } catch (err) { showMessage($('signupMsg'), err.message); }
+  });
+
+  $('signups').addEventListener('click', async ev => {
+    const btn = ev.target.closest('button[data-remove]');
+    if (!btn) return;
+    if (btn.dataset.confirm !== 'yes') { btn.dataset.confirm = 'yes'; btn.textContent = 'Click again to remove'; return; }
+    try {
+      await rpc('dev_event_signup', { p_event: currentId, p_player: Number(btn.dataset.remove), p_add: false });
+      await reload();
+    } catch (err) { showMessage($('signupMsg'), err.message); }
+  });
+
+  $('csvBtn').addEventListener('click', () => {
+    const e = current();
+    const ymdhm = iso => new Date(iso).toLocaleString('en-US', { timeZone: STA.TZ, month: '2-digit', day: '2-digit',
+      year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    STA.downloadCsv(`${e.name.replace(/[^\w -]+/g, '').trim() || 'sign-ups'} sign-ups.csv`, [
+      ['#', 'First name', 'Last name', 'Level', 'Sex', 'Email', 'Note', 'Signed up (ET)', 'Added by'],
+      ...e.signups.map((p, i) => [i + 1, p.first_name, p.last_name, p.level || '', p.sex || '', p.email, p.note,
+                                  ymdhm(p.signed_up_at), p.added_by || ''])]);
+  });
+
+  $('copyBtn').addEventListener('click', async () => {
+    const list = current().signups.map(p => p.email).join(', ');
+    if (!list) { showMessage($('signupMsg'), 'Nobody has signed up yet.'); return; }
+    try { await navigator.clipboard.writeText(list); showMessage($('signupMsg'), 'Email addresses copied.', 'ok'); }
+    catch (_) { showMessage($('signupMsg'), list, 'ok'); }
+  });
+
+  $('deleteBtn').addEventListener('click', async () => {
+    const btn = $('deleteBtn');
+    if (btn.dataset.confirm !== 'yes') {
+      btn.dataset.confirm = 'yes';
+      btn.textContent = 'Click again to delete it, its sign-ups and its News post';
+      return;
+    }
+    try {
+      await rpc('dev_delete_event', { p_id: currentId });
+      currentId = null;
+      $('editPanel').hidden = true;
+      await reload();
+    } catch (err) { showMessage($('detailMsg'), err.message); }
+  });
+
+  start().catch(err => showMessage($('detailMsg'), err.message));
+})();
+</script>
+</body>
+</html>

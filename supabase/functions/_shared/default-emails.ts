@@ -321,6 +321,43 @@ Your Casual Play time lines up with a possible {{game}} game on {{when}}:
     },
   },
 
+  {
+    key: "event_invite",
+    name: "Leagues and Tournaments: invitation to sign up",
+    sent: "When a developer clicks Email on a league or tournament (Developers > Leagues and Tournaments)",
+    to: "The members the developer chose: all members who use the app and haven't signed up, or selected members",
+    subject: "{{event_name}}: sign-ups open {{signups_open}}",
+    body: `Hello {{first_name}},
+
+You're invited to sign up for {{event_name}}, a {{event_type}} at the club.
+
+{{description}}
+
+Sign-ups are open from {{signups_open}} until {{signups_close}} (US Eastern). To sign up, or to read the rules, open:
+{{link}}
+
+Rules:
+{{rules}}
+`,
+    placeholders: {
+      first_name: "the member's first name",
+      event_name: "the name of the league or tournament",
+      event_type: "\"league\" or \"tournament\"",
+      description: "its description",
+      rules: "its rules",
+      signups_open: "when sign-ups open, e.g. \"Monday, December 1, 9:00 AM\"",
+      signups_close: "when sign-ups close",
+      link: "the link to sign up on the Leagues and Tournaments page (required)",
+    },
+    sample: {
+      first_name: "Alice", event_name: "Winter Doubles League 2027", event_type: "league",
+      description: "Eight weeks of doubles on Wednesday evenings, January to March. Sign up with a partner or on your own.",
+      rules: "Best of three sets, third set a 10-point tiebreak. Partners must be within 0.5 of each other's level.",
+      signups_open: "Monday, December 1, 9:00 AM", signups_close: "Sunday, December 14, 8:00 PM",
+      link: "https://<app address>/app/events.html?event=1",
+    },
+  },
+
   // ------------------------------------------------------------- developers
   {
     key: "dev_scheduler_open",
